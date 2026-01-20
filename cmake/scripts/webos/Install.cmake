@@ -30,6 +30,7 @@ set(APP_INSTALL_DIRS ${CMAKE_BINARY_DIR}/addons
                      ${CMAKE_BINARY_DIR}/userdata)
 set(APP_TOOLCHAIN_FILES ${TOOLCHAIN}/${HOST}/sysroot/lib/libatomic.so.1
                         ${TOOLCHAIN}/${HOST}/sysroot/lib/libcrypt.so.1
+                        ${TOOLCHAIN}/${HOST}/sysroot/usr/lib/libffi.so.8
                         ${CMAKE_BINARY_DIR}/libAcbAPI.so.1)
 set(BIN_ADDONS_DIR ${DEPENDS_PATH}/addons)
 
@@ -54,6 +55,10 @@ file(WRITE ${CMAKE_BINARY_DIR}/install.cmake "
     file(INSTALL ${BIN_ADDONS_DIR} DESTINATION ${APP_PACKAGE_DIR})
   endif()
 ")
+
+file(APPEND ${CMAKE_BINARY_DIR}/install.cmake
+  "  file(INSTALL ${TOOLCHAIN}/${HOST}/sysroot/usr/lib/libwayland-client.so.0 DESTINATION ${APP_PACKAGE_DIR}/staged-lib FOLLOW_SYMLINK_CHAIN)\n"
+  "  file(INSTALL ${DEPENDS_PATH}/lib/libdrm.so.2 DESTINATION ${APP_PACKAGE_DIR}/staged-lib FOLLOW_SYMLINK_CHAIN)\n")
 
 # Copy files to the location expected by the webOS packaging scripts.
 add_custom_target(bundle
@@ -91,7 +96,7 @@ endif()
 
 add_custom_target(ipk
   DEPENDS bundle ${IPK_DEPENDS}
-  COMMAND ${ARES_PACKAGE} ${APP_PACKAGE_DIR}
+  COMMAND ${ARES_PACKAGE} -n ${APP_PACKAGE_DIR}
   WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
   VERBATIM
 )
