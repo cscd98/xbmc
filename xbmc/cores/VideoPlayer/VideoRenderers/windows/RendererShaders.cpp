@@ -162,6 +162,8 @@ bool CRendererShaders::Configure(const VideoPicture& picture, float fps, unsigne
     m_dvEffect.reset();
     m_dvOutput = nullptr;
     m_dvFrameIdx = UINT64_MAX;
+    m_dvEffectProfile = -1;
+    m_dvEffectCompatibilityId = -1;
     m_dvUpload.Release();
     m_dolbyVisionEffect =
         picture.doviRpu && IsDolbyVisionEffectFormat(picture.videoBuffer->GetFormat());
@@ -175,7 +177,11 @@ bool CRendererShaders::Configure(const VideoPicture& picture, float fps, unsigne
                                             picture.hasDisplayMetadata, picture.displayMetadata));
       m_dvEffectDolbyVisionOutput = m_DolbyVisionOutput;
       if (m_dvEffect)
+      {
+        m_dvEffectProfile = picture.doviRpu->profile;
+        m_dvEffectCompatibilityId = picture.doviRpu->compatibilityId;
         intermediateFormat = m_dvEffect->GetOutputFormat();
+      }
       else
         DisableDolbyVisionEffect("Unable to open the Dolby Vision effect");
     }
@@ -231,6 +237,8 @@ void CRendererShaders::DisableDolbyVisionEffect(const char* reason)
   m_dvEffect.reset();
   m_dvOutput = nullptr;
   m_dvFrameIdx = UINT64_MAX;
+  m_dvEffectProfile = -1;
+  m_dvEffectCompatibilityId = -1;
   m_dolbyVisionEffect = false;
   CreateIntermediateTarget(m_sourceWidth, m_sourceHeight, false, CalcIntermediateTargetFormat());
   if (m_iNumBuffers)
@@ -244,11 +252,12 @@ bool CRendererShaders::RenderDolbyVision(CD3DTexture& target, CRenderBuffer* buf
   if (!m_dolbyVisionEffect || !buf->doviRpu)
     return false;
 
-  // The display reports its own colour volume only once it is in Dolby Vision mode, so the
-  // effect is reopened when that changes.
+  // Reopen when output mode or stream profile changes; both affect the effect input type.
   const bool hdr = ActualRenderAsHDR();
   if (!m_dvEffect || m_dvEffect->IsHdrOutput() != hdr ||
-      m_dvEffectDolbyVisionOutput != m_DolbyVisionOutput)
+      m_dvEffectDolbyVisionOutput != m_DolbyVisionOutput ||
+      m_dvEffectProfile != buf->doviRpu->profile ||
+      m_dvEffectCompatibilityId != buf->doviRpu->compatibilityId)
   {
     m_dvEffectDolbyVisionOutput = m_DolbyVisionOutput;
     m_dvOutput = nullptr;
@@ -262,6 +271,8 @@ bool CRendererShaders::RenderDolbyVision(CD3DTexture& target, CRenderBuffer* buf
       DisableDolbyVisionEffect("Unable to reopen the Dolby Vision effect");
       return false;
     }
+    m_dvEffectProfile = buf->doviRpu->profile;
+    m_dvEffectCompatibilityId = buf->doviRpu->compatibilityId;
     CreateIntermediateTarget(m_sourceWidth, m_sourceHeight, false, m_dvEffect->GetOutputFormat());
   }
 
